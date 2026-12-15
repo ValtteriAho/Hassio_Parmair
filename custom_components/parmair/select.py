@@ -29,6 +29,7 @@ from .const import (
     REG_OVERPRESSURE_TIME_SETTING,
     REG_SPEED_CONTROL,
     REG_SUMMER_MODE,
+    REG_TEMP_CONTROL_MODE,
     SOFTWARE_VERSION_2,
 )
 from .coordinator import ParmairCoordinator
@@ -86,6 +87,10 @@ SUMMER_MODE_MAP: dict[int, str] = {0: "Off", 1: "On", 2: "Auto"}
 SUMMER_MODE_OPTIONS = list(SUMMER_MODE_MAP.values())
 SUMMER_MODE_TO_VALUE = {v: k for k, v in SUMMER_MODE_MAP.items()}
 
+TEMP_CONTROL_MODE_MAP: dict[int, str] = {0: "ECO", 1: "Constant"}
+TEMP_CONTROL_MODE_OPTIONS = list(TEMP_CONTROL_MODE_MAP.values())
+TEMP_CONTROL_MODE_TO_VALUE = {v: k for k, v in TEMP_CONTROL_MODE_MAP.items()}
+
 HP_MODE_MAP: dict[int, str] = {0: "Off", 1: "On", 2: "Auto"}
 HP_MODE_OPTIONS = list(HP_MODE_MAP.values())
 HP_MODE_TO_VALUE = {v: k for k, v in HP_MODE_MAP.items()}
@@ -134,7 +139,12 @@ async def async_setup_entry(
     if not is_v2:
         entities.append(ParmairManualSpeedSelect(coordinator, entry))
     else:
-        entities.append(ParmairSummerModeSelect(coordinator, entry))
+        entities.extend(
+            [
+                ParmairSummerModeSelect(coordinator, entry),
+                ParmairTempControlModeSelect(coordinator, entry),
+            ]
+        )
 
     # Heat pump module entities — only when module is installed
     if coordinator.data.get("hp_rad_enable") == 1:
@@ -412,6 +422,46 @@ class ParmairSummerModeSelect(CoordinatorEntity[ParmairCoordinator], SelectEntit
             await self.coordinator.async_request_refresh()
         except Exception as ex:
             _LOGGER.error("Failed to set summer mode to %s: %s", option, ex)
+            raise
+
+
+class ParmairTempControlModeSelect(CoordinatorEntity[ParmairCoordinator], SelectEntity):
+    """Select entity for V2 supply temperature control mode (ECO / Constant)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "temp_control_mode"
+    _attr_icon = "mdi:thermometer-auto"
+    _attr_options = TEMP_CONTROL_MODE_OPTIONS
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(
+        self,
+        coordinator: ParmairCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize temperature control mode select."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_{REG_TEMP_CONTROL_MODE}"
+        self._attr_device_info = coordinator.device_info
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the current selected option."""
+        value = self.coordinator.data.get(REG_TEMP_CONTROL_MODE)
+        if value is None:
+            return None
+        return TEMP_CONTROL_MODE_MAP.get(int(value))
+
+    async def async_select_option(self, option: str) -> None:
+        """Set the temperature control mode."""
+        raw = TEMP_CONTROL_MODE_TO_VALUE.get(option)
+        if raw is None:
+            return
+        try:
+            await self.coordinator.async_write_register(REG_TEMP_CONTROL_MODE, raw)
+            await self.coordinator.async_request_refresh()
+        except Exception as ex:
+            _LOGGER.error("Failed to set temperature control mode to %s: %s", option, ex)
             raise
 
 

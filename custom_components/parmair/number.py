@@ -18,14 +18,21 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     DOMAIN,
+    REG_AWAY_SUPPLY_TEMP_SETPOINT,
+    REG_BOOST_OUTDOOR_TEMP_LIMIT,
     REG_BOOST_TIMER,
     REG_CO2_BOOST_THRESHOLD,
     REG_CO2_HOME_THRESHOLD,
+    REG_COLD_LOWSPEED_TEMP_LIMIT,
     REG_EXHAUST_TEMP_SETPOINT,
+    REG_HEATING_SEASON_AVG_TEMP,
+    REG_HEATING_SEASON_MOMENT_TEMP,
     REG_HP_RAD_SUMMER_LIMIT,
     REG_HP_RAD_WINTER_LIMIT,
     REG_OVERPRESSURE_TIMER,
     REG_SUMMER_MODE_TEMP_LIMIT,
+    REG_SUMMER_SUPPLY_TEMP_MIN,
+    REG_SUPPLY_TEMP_MAX,
     REG_SUPPLY_TEMP_SETPOINT,
     SOFTWARE_VERSION_1,
 )
@@ -83,6 +90,48 @@ async def async_setup_entry(
                 ),
                 ParmairCO2ThresholdNumber(
                     coordinator, entry, REG_CO2_BOOST_THRESHOLD, "CO2 Boost Threshold"
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_COLD_LOWSPEED_TEMP_LIMIT,
+                    "Cold Speed Reduction Temp Limit",
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_AWAY_SUPPLY_TEMP_SETPOINT,
+                    "Away Supply Temperature Setpoint",
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_HEATING_SEASON_AVG_TEMP,
+                    "Heating Season 24h Avg Limit",
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_HEATING_SEASON_MOMENT_TEMP,
+                    "Heating Season Outdoor Limit",
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_SUMMER_SUPPLY_TEMP_MIN,
+                    "Summer Supply Temperature Minimum",
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_SUPPLY_TEMP_MAX,
+                    "Supply Temperature Maximum",
+                ),
+                ParmairTemperatureSetpointNumber(
+                    coordinator,
+                    entry,
+                    REG_BOOST_OUTDOOR_TEMP_LIMIT,
+                    "Boost Outdoor Temperature Limit",
                 ),
             ]
         )
@@ -157,18 +206,24 @@ class ParmairTemperatureSetpointNumber(ParmairNumberEntity):
         super().__init__(coordinator, entry, data_key, name)
 
         # Set appropriate ranges based on register
-        if data_key == REG_EXHAUST_TEMP_SETPOINT:
-            self._attr_native_min_value = 18.0
-            self._attr_native_max_value = 26.0
+        limits: dict[str, tuple[float, float, str]] = {
+            REG_EXHAUST_TEMP_SETPOINT: (18.0, 26.0, "mdi:thermometer"),
+            REG_SUPPLY_TEMP_SETPOINT: (15.0, 25.0, "mdi:thermometer"),
+            REG_SUMMER_MODE_TEMP_LIMIT: (15.0, 30.0, "mdi:thermometer"),
+            REG_COLD_LOWSPEED_TEMP_LIMIT: (-25.0, 10.0, "mdi:snowflake-thermometer"),
+            REG_AWAY_SUPPLY_TEMP_SETPOINT: (10.0, 28.0, "mdi:thermometer"),
+            REG_HEATING_SEASON_AVG_TEMP: (6.0, 50.0, "mdi:thermometer-lines"),
+            REG_HEATING_SEASON_MOMENT_TEMP: (-5.0, 50.0, "mdi:thermometer-chevron-down"),
+            REG_SUMMER_SUPPLY_TEMP_MIN: (10.0, 25.0, "mdi:thermometer-low"),
+            REG_SUPPLY_TEMP_MAX: (10.0, 35.0, "mdi:thermometer-high"),
+            REG_BOOST_OUTDOOR_TEMP_LIMIT: (-15.0, 0.0, "mdi:snowflake-off"),
+        }
+        if data_key in limits:
+            min_v, max_v, icon = limits[data_key]
+            self._attr_native_min_value = min_v
+            self._attr_native_max_value = max_v
             self._attr_native_step = 0.5
-        elif data_key == REG_SUPPLY_TEMP_SETPOINT:
-            self._attr_native_min_value = 15.0
-            self._attr_native_max_value = 25.0
-            self._attr_native_step = 0.5
-        elif data_key == REG_SUMMER_MODE_TEMP_LIMIT:
-            self._attr_native_min_value = 15.0
-            self._attr_native_max_value = 30.0
-            self._attr_native_step = 0.5
+            self._attr_icon = icon
 
 
 class ParmairTimerNumber(ParmairNumberEntity):

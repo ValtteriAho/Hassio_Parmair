@@ -41,6 +41,7 @@ from .const import (
     RegisterDefinition,
     get_register_definition,
     get_registers_for_version,
+    scale_to_raw,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -437,8 +438,6 @@ class ParmairCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @staticmethod
     def _to_raw(definition: RegisterDefinition, value: float | int) -> int:
-        """Convert a scaled value back to raw register units."""
+        """Convert a scaled value back to unsigned 16-bit raw register units."""
 
-        if definition.scale == 1:
-            return int(value)
-        return int(round(float(value) / definition.scale))
+        return scale_to_raw(value, definition.scale)

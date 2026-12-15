@@ -27,11 +27,13 @@ from tools.mock_coordinator import (  # noqa: E402
     PARMAIR_MODEL_SPECS,
     REG_CONTROL_STATE,
     REG_POWER,
+    SEASON_STATE_MAP,
     SOFTWARE_VERSION_2,
     MockCoordinator,
     derive_operational_mode,
     get_registers_for_version,
     load_dump,
+    scale_to_raw,
 )
 
 
@@ -399,6 +401,45 @@ class TestRegisterMap:
         v2_addr = get_registers_for_version(SOFTWARE_VERSION_2)[REG_POWER].address
         assert v1_addr != v2_addr, "V1 and V2 power addresses must differ"
 
+    def test_winter_and_seasonal_register_addresses(self) -> None:
+        """Verify v2 winter/seasonal/temperature settings and v1 power_limit addresses."""
+        v1_regs = get_registers_for_version("1.x")
+        assert v1_regs["power_limit"].address == 1191
+        assert v1_regs["power_limit"].scale == 0.1
+
+        v2_regs = get_registers_for_version(SOFTWARE_VERSION_2)
+        expected_v2 = {
+            "temp_control_mode": (1062, 1.0, True),
+            "away_supply_temp_setpoint": (1064, 0.1, True),
+            "auto_summer_power": (1072, 1.0, True),
+            "cold_lowspeed_temp_limit": (1076, 0.1, True),
+            "heating_season_avg_temp": (1094, 0.1, True),
+            "heating_season_moment_temp": (1095, 0.1, True),
+            "summer_supply_temp_min": (1096, 0.1, True),
+            "supply_temp_max": (1097, 0.1, True),
+            "boost_outdoor_temp_limit": (1098, 0.1, True),
+            "summer_mode_state": (1189, 1.0, False),
+            "power_limit": (1199, 0.1, False),
+            "outdoor_temp_24h_avg": (1213, 0.1, False),
+        }
+        for key, (addr, scale, writable) in expected_v2.items():
+            assert key in v2_regs, f"{key} missing from v2 register map"
+            assert v2_regs[key].address == addr
+            assert v2_regs[key].scale == scale
+            assert v2_regs[key].writable is writable
+
+    def test_scale_to_raw_signed_int16(self) -> None:
+        """Negative values must encode as unsigned 16-bit two's complement."""
+        assert scale_to_raw(21.5, 0.1) == 215
+        assert scale_to_raw(0.0, 0.1) == 0
+        assert scale_to_raw(-5.0, 0.1) == 65486
+        assert scale_to_raw(-15.0, 0.1) == 65386
+        assert scale_to_raw(-1, 1.0) == 65535
+
+    def test_season_state_map(self) -> None:
+        """Verify SUMMER_MODE_I season mappings."""
+        assert SEASON_STATE_MAP == {0: "winter", 1: "mid_season", 2: "summer"}
+
 
 class TestV2Specific:
     """Tests specific to V2.x firmware."""
@@ -595,3 +636,69 @@ class TestOperationalMode:
             "summer_mode_temp_limit": 21.0,
         }
         assert derive_operational_mode(data) == "summer"
+
+    def test_operational_mode_defrost_priority(self) -> None:
+        """Verify defrost overrides Home and Boost modes when defrost_state == 1."""
+        for state in (2, 3):
+            data = {
+                "power": 1,
+                "control_state": state,
+                "defrost_state": 1,
+                "fresh_air_temp": -18.0,
+            }
+            assert derive_operational_mode(data) == "defrost"
+
+    def test_operational_mode_cold_lowspeed_active(self) -> None:
+        """Verify cold_lowspeed triggers when enabled, outdoor <= limit, and speed reduced."""
+        data = {
+            "power": 1,
+            "control_state": 2,
+            "auto_cold_lowspeed": 1,
+            "cold_lowspeed_temp_limit": -5.0,
+            "fresh_air_temp": -8.0,
+            "home_speed": 3,
+            "actual_speed": 2,
+            "summer_mode_state": 0,
+        }
+        assert derive_operational_mode(data) == "cold_lowspeed"
+
+    def test_operational_mode_cold_lowspeed_not_triggered_when_disabled_or_warm(self) -> None:
+        """Verify cold_lowspeed stays home when disabled, above temp limit, or full speed."""
+        base = {
+            "power": 1,
+            "control_state": 2,
+            "auto_cold_lowspeed": 1,
+            "cold_lowspeed_temp_limit": -5.0,
+            "fresh_air_temp": -8.0,
+            "home_speed": 3,
+            "actual_speed": 2,
+        }
+        assert derive_operational_mode({**base, "auto_cold_lowspeed": 0}) == "home"
+        assert derive_operational_mode({**base, "fresh_air_temp": -2.0}) == "home"
+        assert derive_operational_mode({**base, "actual_speed": 3}) == "home"
+
+
+class TestTranslations:
+    """Verify translation files parse cleanly and stay synchronized."""
+
+    def test_translation_json_keys_match(self) -> None:
+        """strings.json, en.json, and fi.json must have identical key structures."""
+        import json
+
+        base_dir = PROJECT_ROOT / "custom_components" / "parmair"
+        strings = json.loads((base_dir / "strings.json").read_text(encoding="utf-8"))
+        en = json.loads((base_dir / "translations" / "en.json").read_text(encoding="utf-8"))
+        fi = json.loads((base_dir / "translations" / "fi.json").read_text(encoding="utf-8"))
+
+        def _keys_tree(obj: Any, prefix: str = "") -> set[str]:
+            keys: set[str] = set()
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    path = f"{prefix}.{k}" if prefix else k
+                    keys.add(path)
+                    keys |= _keys_tree(v, path)
+            return keys
+
+        s_keys = _keys_tree(strings)
+        assert s_keys == _keys_tree(en), "strings.json and en.json keys differ"
+        assert s_keys == _keys_tree(fi), "strings.json and fi.json keys differ"

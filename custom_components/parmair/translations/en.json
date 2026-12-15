@@ -181,8 +181,25 @@
       "total_energy": {
         "name": "Total Energy"
       },
+      "daily_energy": {
+        "name": "Daily Energy"
+      },
       "heat_recovery_power": {
         "name": "Heat Recovery Power"
+      },
+      "power_limit": {
+        "name": "Fan Power Limitation"
+      },
+      "outdoor_temp_24h_avg": {
+        "name": "Outdoor Temperature (24h Average)"
+      },
+      "season": {
+        "name": "Season",
+        "state": {
+          "winter": "Winter",
+          "mid_season": "Mid-season",
+          "summer": "Summer"
+        }
       },
       "operational_mode": {
         "name": "Operational Mode",
@@ -191,6 +208,8 @@
           "away": "Away",
           "home": "Home",
           "summer": "Summer Cooling",
+          "cold_lowspeed": "Cold Speed Reduction",
+          "defrost": "Defrost",
           "boost": "Boost",
           "co2_boost": "CO2 Boost",
           "humidity_boost": "Humidity Boost",
@@ -286,6 +305,13 @@
           "auto": "Auto"
         }
       },
+      "temp_control_mode": {
+        "name": "Temperature Control Mode",
+        "state": {
+          "eco": "ECO",
+          "constant": "Constant"
+        }
+      },
       "hp_rad_mode": {
         "name": "Heat Pump Mode",
         "state": {
@@ -316,6 +342,9 @@
       },
       "auto_cold_lowspeed": {
         "name": "Auto Cold Speed Reduction"
+      },
+      "auto_summer_power": {
+        "name": "Auto Summer Power Control"
       }
     },
     "number": {
@@ -325,8 +354,29 @@
       "supply_temp_setpoint": {
         "name": "Supply Temperature Setpoint"
       },
+      "away_supply_temp_setpoint": {
+        "name": "Away Supply Temperature Setpoint"
+      },
       "summer_mode_temp_limit": {
         "name": "Summer Mode Temperature Limit"
+      },
+      "cold_lowspeed_temp_limit": {
+        "name": "Cold Speed Reduction Temp Limit"
+      },
+      "heating_season_avg_temp": {
+        "name": "Heating Season 24h Avg Limit"
+      },
+      "heating_season_moment_temp": {
+        "name": "Heating Season Outdoor Limit"
+      },
+      "summer_supply_temp_min": {
+        "name": "Summer Supply Temperature Minimum"
+      },
+      "supply_temp_max": {
+        "name": "Supply Temperature Maximum"
+      },
+      "boost_outdoor_temp_limit": {
+        "name": "Boost Outdoor Temperature Limit"
       },
       "boost_timer": {
         "name": "Boost Timer"

@@ -1,3 +1,22 @@
+## 1.2.0 - Winter, Season & Defrost Telemetry, Daily Energy & Responsive Card (2026-12-15)
+
+### New Sensors & Operational State Detection
+- **Added `Season` Sensor (v2.x)** — exposes `SUMMER_MODE_I` (register `1189`) as `sensor.parmair_mac_season` with states `Winter`, `Mid-season`, and `Summer` (localized in EN/FI) and dynamic season icons.
+- **Added `Daily Energy` Sensor (v1.x & v2.x)** — added `sensor.parmair_mac_daily_energy` tracking today's energy consumption in kWh with automatic local-midnight reset and `yesterday_kwh` attribute, while preserving cumulative `total_energy` for the Home Assistant Energy Dashboard.
+- **Added Diagnostic Winter & Power Sensors** — added `Fan Power Limitation` (`PWR_LIMIT_FY`: v1 `1191`, v2 `1199`) and `Outdoor Temperature (24h Average)` (`TE01_AVG_FM`: v2 `1213`).
+- **Defrost & Cold Speed Reduction in `Operational Mode` (v2.x)** — `derive_operational_mode()` now detects active LTO defrost (`DFRST_FI == 1`) and cold weather speed reduction (`AUTO_COLD_LOWSPEED_S` + `COLD_LOWSPEED_S`), and exposes diagnostic attributes.
+
+### New v2.x Settings & Modbus Write Fix
+- **Added v2.x Temperature & Seasonal Settings** — added `Temperature Control Mode` (`TE10_CONTROL_MODE_S`, `ECO` / `Constant`), `Auto Summer Power Control` (`AUTO_SUMMER_POWER_S`), `Cold Speed Reduction Temp Limit` (`COLD_LOWSPEED_S`), `Away Supply Temperature Setpoint` (`TE10_MIN_AWAY_S`), `Heating Season 24h Avg Limit` (`HEATING_SEASON_AVERAGE`), `Heating Season Outdoor Limit` (`HEATING_SEASON_MOMENT`), `Summer Supply Temperature Minimum` (`TE10_MIN_SUMMER_S`), `Supply Temperature Maximum` (`TE10_MAX_S`), and `Boost Outdoor Temperature Limit` (`BST_TE01_LIMIT`).
+- **Fixed Negative Temperature Modbus Writes (`scale_to_raw`)** — negative values (e.g. `-5.0 °C`) are now encoded as unsigned 16-bit two's complement (`0..65535`) so `pymodbus` writes succeed without packing errors.
+
+### Built-in Lovelace Card (`custom:parmair-mac-card`)
+- **Stable 2-Row Header & CSS Container Queries** — separated primary badges (`Speed`, `Operational Mode`) onto a fixed top row and environmental/season chips (`Humidity`, `CO2`, `Season`) onto a secondary row so mode text changes never cause erratic wrapping.
+- **Mobile-Friendly 3-Column Metrics Row** — stacked metric labels above values in a 3-column grid so Power, Daily Energy (*Today*), and Filter values never truncate on narrow screens.
+- **Winter, Season & Defrost Indicators** — added header season chip (`❄️ Winter` / `🍂 Mid-season` / `☀️ Summer`), cold speed reduction badge, and an orange LTO core defrost indicator (`❄️ Defrost`) supporting both v1.x and v2.x devices.
+
+---
+
 ## 1.1.5 - HACS Review Compliance & Security Hardening (2026-10-25)
 
 ### Bug Fixes & Security Hardening

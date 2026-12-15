@@ -1,4 +1,4 @@
-# Parmair MAC for Home Assistant (v1.1.5)
+# Parmair MAC for Home Assistant (v1.2.0)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ValtteriAho/Hassio_Parmair/main/custom_components/parmair/brand/icon@2x.png" width="160" height="160" alt="Parmair MAC Logo">
@@ -364,6 +364,7 @@ If auto-detection fails, you can manually select these during setup.
 
 See [CHANGELOG.md](CHANGELOG.md) for complete version history.
 
+- **v1.2.0**: Add v2.x `Season`, `Outdoor Temp 24h Avg`, `Fan Power Limitation`, and `Daily Energy` sensors; defrost & cold speed reduction detection; v2.x ECO/Constant & seasonal/winter settings; negative int16 Modbus write fix; responsive 2-row Lovelace card with mobile metrics & defrost/season indicators.
 - **v1.1.5**: HACS review fixes (`is_connected` diagnostics property, safe DOM updates in card, `frontend` manifest dependency).
 - **v1.1.4**: Fix Lovelace resource registration schema and hard-refresh (`Ctrl + F5`) resilience.
 - **v1.1.3**: Fix physical summer cooling detection, enhance humidity boost detection, and display live operational mode in the card.

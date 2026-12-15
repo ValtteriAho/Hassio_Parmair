@@ -17,6 +17,7 @@ const TRANSLATIONS = {
     exhaust_fan: "Extract Fan",
     power: "Power",
     energy: "Energy",
+    energy_today: "Today",
     filter: "Filter",
     speed: "Speed",
     away: "Away",
@@ -29,10 +30,16 @@ const TRANSLATIONS = {
     ok: "OK",
     tip_humidity: "Click to open humidity sensor details",
     tip_co2: "Click to open CO2 sensor details",
+    tip_season: "Click to open season details",
+    tip_defrost: "Click to open defrost details",
     tip_speed: "Click to open speed details",
     tip_status: "Click to open status details",
     tip_exhaust_fan: "Click to open extract fan details",
     tip_supply_fan: "Click to open supply fan details",
+    season_winter: "Winter",
+    season_mid_season: "Mid-season",
+    season_summer: "Summer",
+    defrost_active: "Defrost",
     mode_away: "Away",
     mode_home: "Home",
     mode_boost: "Boost",
@@ -44,6 +51,8 @@ const TRANSLATIONS = {
     mode_summer: "Summer Cooling",
     mode_co2_boost: "CO2 Boost",
     mode_humidity_boost: "Humidity Boost",
+    mode_defrost: "Defrost",
+    mode_cold_lowspeed: "Cold Lowspeed",
     editor_title: "Parmair MAC Card",
     editor_desc: "This card automatically connects all sensors and operating modes of your installed Parmair MAC unit. No additional configuration needed!",
     confirm_filter_reset: "Acknowledge filter replacement?",
@@ -63,6 +72,7 @@ const TRANSLATIONS = {
     exhaust_fan: "Poistopuhallin",
     power: "Ottoteho",
     energy: "Energia",
+    energy_today: "Tänään",
     filter: "Suodatin",
     speed: "Nopeus",
     away: "Poissa",
@@ -75,10 +85,16 @@ const TRANSLATIONS = {
     ok: "OK",
     tip_humidity: "Klikkaa avataksesi kosteusanturin tiedot",
     tip_co2: "Klikkaa avataksesi CO2-anturin tiedot",
+    tip_season: "Klikkaa avataksesi kausitiedot",
+    tip_defrost: "Klikkaa avataksesi sulatuksen tiedot",
     tip_speed: "Klikkaa avataksesi anturitiedot",
     tip_status: "Klikkaa avataksesi tilatiedot",
     tip_exhaust_fan: "Klikkaa avataksesi poistopuhaltimen tiedot",
     tip_supply_fan: "Klikkaa avataksesi tulopuhaltimen tiedot",
+    season_winter: "Talvi",
+    season_mid_season: "Välikausi",
+    season_summer: "Kesä",
+    defrost_active: "Sulatus",
     mode_away: "Poissaolo",
     mode_home: "Koti",
     mode_boost: "Tehostus",
@@ -90,6 +106,8 @@ const TRANSLATIONS = {
     mode_summer: "Kesäjäähdytys",
     mode_co2_boost: "CO2-tehostus",
     mode_humidity_boost: "Kosteustehostus",
+    mode_defrost: "Sulatus",
+    mode_cold_lowspeed: "Talvitehonpudotus",
     editor_title: "Parmair MAC -kortti",
     editor_desc: "Tämä kortti yhdistää automaattisesti kaikki asennetun Parmair MAC -laitteesi anturit ja käyttötilat. Lisäasetuksia ei tarvita!",
     confirm_filter_reset: "Kuittaa suodattimien vaihto tehdyksi?",
@@ -160,46 +178,65 @@ class ParmairMacCard extends HTMLElement {
           overflow: hidden;
           padding: 16px;
           position: relative;
+          container-type: inline-size;
+          container-name: parmair-card;
         }
         .header {
           display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
+          flex-direction: column;
           gap: 8px;
           margin-bottom: 12px;
+        }
+        .header-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: nowrap;
         }
         .brand {
           display: flex;
           align-items: center;
-          gap: 10px;
-          font-size: 19px;
+          gap: 8px;
+          font-size: 18px;
           font-weight: 700;
-          letter-spacing: 0.5px;
+          letter-spacing: 0.4px;
           color: var(--primary-text-color, #212121);
+          min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
         .brand ha-icon {
           color: var(--primary-color, #03a9f4);
-          --mdc-icon-size: 24px;
+          --mdc-icon-size: 22px;
+          flex-shrink: 0;
         }
         .model-badge {
           color: var(--primary-color, #03a9f4);
           font-weight: 700;
         }
-        .header-chips {
+        .header-primary {
           display: flex;
-          gap: 8px;
+          gap: 6px;
+          align-items: center;
+          flex-shrink: 0;
+        }
+        .header-sub {
+          display: flex;
+          gap: 6px;
           align-items: center;
           flex-wrap: wrap;
         }
         .chip {
-          padding: 6px 14px;
+          padding: 4px 11px;
           border-radius: 20px;
-          font-size: 14.5px;
+          font-size: 13px;
           font-weight: 700;
           display: flex;
           align-items: center;
-          gap: 5px;
+          gap: 4px;
+          white-space: nowrap;
         }
         .chip-humidity {
           background: rgba(6, 182, 212, 0.16);
@@ -217,14 +254,39 @@ class ParmairMacCard extends HTMLElement {
         .theme-dark .chip-co2 {
           color: #34d399;
         }
+        .chip-season-winter {
+          background: rgba(56, 189, 248, 0.16);
+          border: 1.5px solid #38bdf8;
+          color: #0284c7;
+        }
+        .theme-dark .chip-season-winter {
+          color: #7dd3fc;
+        }
+        .chip-season-mid {
+          background: rgba(148, 163, 184, 0.18);
+          border: 1.5px solid #94a3b8;
+          color: #475569;
+        }
+        .theme-dark .chip-season-mid {
+          color: #cbd5e1;
+        }
+        .chip-season-summer {
+          background: rgba(245, 158, 11, 0.16);
+          border: 1.5px solid #f59e0b;
+          color: #b45309;
+        }
+        .theme-dark .chip-season-summer {
+          color: #fbbf24;
+        }
         .status-pill {
           background: var(--primary-color, #03a9f4);
           border: 1.5px solid var(--primary-color, #03a9f4);
           color: var(--text-primary-color, #ffffff);
-          padding: 6px 14px;
+          padding: 5px 12px;
           border-radius: 20px;
-          font-size: 14.5px;
+          font-size: 13.5px;
           font-weight: 700;
+          white-space: nowrap;
           transition: all 0.2s ease;
         }
         .status-pill.status-boost-humidity {
@@ -251,17 +313,34 @@ class ParmairMacCard extends HTMLElement {
         .theme-dark .status-pill.status-summer {
           color: #38bdf8;
         }
+        .status-pill.status-defrost {
+          background: rgba(245, 158, 11, 0.22);
+          border: 1.5px solid #f59e0b;
+          color: #b45309;
+        }
+        .theme-dark .status-pill.status-defrost {
+          color: #fbbf24;
+        }
+        .status-pill.status-cold {
+          background: rgba(56, 189, 248, 0.22);
+          border: 1.5px solid #38bdf8;
+          color: #0284c7;
+        }
+        .theme-dark .status-pill.status-cold {
+          color: #7dd3fc;
+        }
         .speed-badge {
           background: rgba(var(--rgb-primary-text-color, 125, 125, 125), 0.06);
           border: 1.5px solid var(--ha-card-border-color, var(--divider-color, rgba(125, 125, 125, 0.15)));
           color: var(--primary-text-color, #212121);
-          padding: 6px 14px;
+          padding: 5px 11px;
           border-radius: 20px;
-          font-size: 14.5px;
+          font-size: 13.5px;
           font-weight: 700;
           display: flex;
           align-items: center;
-          gap: 5px;
+          gap: 4px;
+          white-space: nowrap;
         }
         .clickable-badge {
           cursor: pointer;
@@ -354,8 +433,8 @@ class ParmairMacCard extends HTMLElement {
         /* Metrics row */
         .metrics-row {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-          gap: 10px;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
           margin-bottom: 12px;
         }
         .metric-item {
@@ -365,13 +444,17 @@ class ParmairMacCard extends HTMLElement {
           background: rgba(var(--rgb-primary-text-color, 125, 125, 125), 0.04);
           border: 1px solid var(--ha-card-border-color, var(--divider-color, rgba(125, 125, 125, 0.12)));
           border-radius: 10px;
-          padding: 0 16px;
-          font-size: 15px;
-          overflow: hidden;
-          height: 48px;
-          min-height: 48px;
-          max-height: 48px;
+          padding: 8px 12px;
+          min-height: 52px;
           box-sizing: border-box;
+          min-width: 0;
+        }
+        .metric-text {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          gap: 2px;
+          line-height: 1.2;
         }
         .metric-item.filter-warning {
           background: rgba(245, 158, 11, 0.14);
@@ -385,9 +468,9 @@ class ParmairMacCard extends HTMLElement {
         .filter-reset-pill {
           background: #d97706;
           color: #ffffff;
-          font-size: 12px;
+          font-size: 11px;
           font-weight: 700;
-          padding: 3px 8px;
+          padding: 2px 7px;
           border-radius: 6px;
           border: 1px solid #f59e0b;
           white-space: nowrap;
@@ -399,20 +482,21 @@ class ParmairMacCard extends HTMLElement {
         }
         .metric-item ha-icon {
           --mdc-icon-size: 20px;
+          flex-shrink: 0;
         }
         .metric-label {
           color: var(--secondary-text-color, #727272);
-          font-size: 14px;
+          font-size: 12px;
           font-weight: 500;
-          white-space: nowrap;
-        }
-        .metric-value {
-          font-weight: 700;
-          font-size: 16px;
-          color: var(--primary-text-color, #212121);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+        .metric-value {
+          font-weight: 700;
+          font-size: 15px;
+          color: var(--primary-text-color, #212121);
+          white-space: nowrap;
         }
 
         /* Mode Selectors */
@@ -455,17 +539,75 @@ class ParmairMacCard extends HTMLElement {
           text-overflow: ellipsis;
           overflow: hidden;
         }
-        @media (max-width: 450px) {
-          .header-chips {
-            gap: 4px;
+        @container parmair-card (max-width: 440px) {
+          ha-card {
+            padding: 12px;
           }
-          .chip, .speed-badge, .status-pill {
-            font-size: 12.5px;
-            padding: 4px 10px;
+          .brand {
+            font-size: 15.5px;
+            gap: 6px;
+          }
+          .brand ha-icon {
+            --mdc-icon-size: 20px;
+          }
+          .speed-badge, .status-pill {
+            font-size: 12px;
+            padding: 4px 9px;
+          }
+          .chip {
+            font-size: 12px;
+            padding: 3px 9px;
+          }
+          .metrics-row {
+            gap: 6px;
           }
           .metric-item {
+            padding: 7px 8px;
+            gap: 6px;
+            min-height: 48px;
+          }
+          .metric-item ha-icon {
+            --mdc-icon-size: 18px;
+          }
+          .metric-label {
+            font-size: 11px;
+          }
+          .metric-value {
             font-size: 13.5px;
-            padding: 8px 10px;
+          }
+          .mode-btn span {
+            font-size: 11px;
+          }
+          .mode-btn ha-icon {
+            --mdc-icon-size: 19px;
+          }
+        }
+        @media (max-width: 450px) {
+          .brand {
+            font-size: 15.5px;
+            gap: 6px;
+          }
+          .speed-badge, .status-pill {
+            font-size: 12px;
+            padding: 4px 9px;
+          }
+          .chip {
+            font-size: 12px;
+            padding: 3px 9px;
+          }
+          .metrics-row {
+            gap: 6px;
+          }
+          .metric-item {
+            padding: 7px 8px;
+            gap: 6px;
+            min-height: 48px;
+          }
+          .metric-label {
+            font-size: 11px;
+          }
+          .metric-value {
+            font-size: 13.5px;
           }
           .mode-btn span {
             font-size: 11px;
@@ -478,15 +620,20 @@ class ParmairMacCard extends HTMLElement {
 
       <ha-card>
         <div class="header">
-          <div class="brand">
-            <ha-icon icon="mdi:fan"></ha-icon>
-            <span id="title">PARMAIR MAC</span>
+          <div class="header-top">
+            <div class="brand">
+              <ha-icon icon="mdi:fan"></ha-icon>
+              <span id="title">PARMAIR MAC</span>
+            </div>
+            <div class="header-primary">
+              <div id="speed" class="speed-badge clickable-badge" title="Click to open speed details"><ha-icon icon="mdi:fan"></ha-icon> Speed --</div>
+              <div id="state_pill" class="status-pill clickable-badge" title="Click to open status details">--</div>
+            </div>
           </div>
-          <div class="header-chips">
+          <div class="header-sub">
             <div id="chip_humidity" class="chip chip-humidity clickable-badge" title="Click to open humidity sensor details">💧 -- %</div>
             <div id="chip_co2" class="chip chip-co2 clickable-badge" title="Click to open CO2 sensor details" style="display: none;">🌱 -- ppm</div>
-            <div id="speed" class="speed-badge clickable-badge" title="Click to open speed details"><ha-icon icon="mdi:fan"></ha-icon> Speed --</div>
-            <div id="state_pill" class="status-pill clickable-badge" title="Click to open status details">--</div>
+            <div id="chip_season" class="chip chip-season-winter clickable-badge" title="Click to open season details" style="display: none;">❄️ --</div>
           </div>
         </div>
 
@@ -568,7 +715,7 @@ class ParmairMacCard extends HTMLElement {
 
             <!-- CENTER: LTO Exchanger Core Diamond Base & Crossing Lamellas -->
             <g transform="translate(400, 235)">
-              <polygon class="core-diamond" points="0,-106 106,0 0,106 -106,0" stroke="#009fe3" stroke-width="2" />
+              <polygon id="lto_core_diamond" class="core-diamond" points="0,-106 106,0 0,106 -106,0" stroke="#009fe3" stroke-width="2" />
               <!-- Symmetrical crossing heat transfer lamellas (Option B: 8 + 8 = 16 clipped precisely to diamond) -->
               <g clip-path="url(#ltoCoreClip)">
                 <!-- Direction 1: parallel to SW-NE axis (slope +1) -->
@@ -608,6 +755,12 @@ class ParmairMacCard extends HTMLElement {
                 <tspan fill="#34d399" font-size="15.5" font-weight="bold" id="svg_lto_temp">-- °C</tspan>
               </text>
               <text x="0" y="30" fill="#38bdf8" font-size="14.5" font-weight="bold" font-family="sans-serif" text-anchor="middle" id="svg_recovery_power">Heat Recovery: -- W</text>
+            </g>
+
+            <!-- LTO Defrost Active Pill (visible when defrost_state is active) -->
+            <g transform="translate(400, 303)" id="badge_defrost" class="clickable-badge" style="display: none;" title="Click to open defrost details">
+              <rect class="badge-bg" x="-52" y="-12" width="104" height="24" rx="12" stroke="#f59e0b" stroke-width="1.6" filter="url(#badgeShadow)" />
+              <text x="0" y="4.5" fill="#f59e0b" font-size="12.5" font-weight="bold" font-family="sans-serif" text-anchor="middle" id="lbl_defrost">❄️ Defrost</text>
             </g>
 
             <!-- ==================== 1) TOP-LEFT: OUTDOOR AIR ==================== -->
@@ -729,20 +882,26 @@ class ParmairMacCard extends HTMLElement {
         <div class="metrics-row">
           <div class="metric-item clickable-metric" id="metric_power">
             <ha-icon icon="mdi:flash" style="color: #38bdf8;"></ha-icon>
-            <span class="metric-label" id="lbl_power">Power:</span>
-            <span id="total_power" class="metric-value">-- W</span>
+            <div class="metric-text">
+              <span class="metric-label" id="lbl_power">Power</span>
+              <span id="total_power" class="metric-value">-- W</span>
+            </div>
           </div>
           <div class="metric-item clickable-metric" id="metric_energy">
             <ha-icon icon="mdi:counter" style="color: #fbbf24;"></ha-icon>
-            <span class="metric-label" id="lbl_energy">Energy:</span>
-            <span id="total_energy" class="metric-value">-- kWh</span>
+            <div class="metric-text">
+              <span class="metric-label" id="lbl_energy">Today</span>
+              <span id="total_energy" class="metric-value">-- kWh</span>
+            </div>
           </div>
           <div class="metric-item clickable-metric" id="metric_filter" title="Click to acknowledge filter replacement or inspect details">
             <ha-icon icon="mdi:air-filter" id="filter_icon" style="color: #4ade80;"></ha-icon>
-            <span class="metric-label" id="lbl_filter">Filter:</span>
-            <div id="filter_val_wrap" style="display: flex; align-items: center; gap: 8px;">
-              <span id="filter_days" class="metric-value">OK</span>
-              <span id="btn_filter_reset" class="filter-reset-pill" style="display: none;">✓ Acknowledge</span>
+            <div class="metric-text">
+              <span class="metric-label" id="lbl_filter">Filter</span>
+              <div id="filter_val_wrap" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span id="filter_days" class="metric-value">OK</span>
+                <span id="btn_filter_reset" class="filter-reset-pill" style="display: none;">✓ Acknowledge</span>
+              </div>
             </div>
           </div>
         </div>
@@ -796,7 +955,7 @@ class ParmairMacCard extends HTMLElement {
     ]);
     this._attachMoreInfo("badge_heater", ["post_heater_power", "heater_power"]);
     this._attachMoreInfo("metric_power", ["total_power"]);
-    this._attachMoreInfo("metric_energy", ["total_energy"]);
+    this._attachMoreInfo("metric_energy", ["daily_energy", "total_energy"]);
     
     // Filter click: prompt confirmation to reset or open more-info
     const metricFilter = this.shadowRoot.getElementById("metric_filter");
@@ -810,6 +969,8 @@ class ParmairMacCard extends HTMLElement {
     this._attachMoreInfo("badge_exhaust_fan", ["exhaust_fan_speed"]);
     this._attachMoreInfo("chip_humidity", ["humidity", "exhaust_humidity"]);
     this._attachMoreInfo("chip_co2", ["co2_exhaust", "co2_exhaust_air", "co2"]);
+    this._attachMoreInfo("chip_season", ["season", "summer_mode_state"]);
+    this._attachMoreInfo("badge_defrost", ["defrost_state"]);
 
     this.content = true;
   }
@@ -949,10 +1110,13 @@ class ParmairMacCard extends HTMLElement {
 
     setTitle("chip_humidity", t("tip_humidity"));
     setTitle("chip_co2", t("tip_co2"));
+    setTitle("chip_season", t("tip_season"));
+    setTitle("badge_defrost", t("tip_defrost"));
     setTitle("speed", t("tip_speed"));
     setTitle("state_pill", t("tip_status"));
     setTitle("badge_exhaust_fan", t("tip_exhaust_fan"));
     setTitle("badge_supply_fan", t("tip_supply_fan"));
+    setTxt("lbl_defrost", `❄️ ${t("defrost_active")}`);
 
     setTxt("lbl_lto_temp", t("temperature") + ": ");
     setTxt("lbl_fresh", t("fresh_air"));
@@ -963,9 +1127,9 @@ class ParmairMacCard extends HTMLElement {
     setTxt("lbl_supply_fan", t("supply_fan"));
     setTxt("lbl_heater", t("heater"));
 
-    setTxt("lbl_power", t("power") + ":");
-    setTxt("lbl_energy", t("energy") + ":");
-    setTxt("lbl_filter", t("filter") + ":");
+    setTxt("lbl_power", t("power"));
+    setTxt("lbl_energy", t("energy_today"));
+    setTxt("lbl_filter", t("filter"));
 
     setTxt("lbl_mode_away", t("away"));
     setTxt("lbl_mode_home", t("home"));
@@ -1021,10 +1185,19 @@ class ParmairMacCard extends HTMLElement {
     }
 
     // 1) Mode & Speed
-    // Distinguish active operational state (with boosts/cooling) from base user control setting (Home/Away/etc.)
+    // Distinguish active operational state (with boosts/cooling/defrost) from base user control setting (Home/Away/etc.)
     const opMode = this._findValue(["operational_mode"]);
     const ctrlState = this._findValue(["control_state", "state"]) || "Home";
-    const currentMode = opMode || ctrlState;
+    const defrostState = this._findValue(["defrost_state"]);
+    const defrostLower = defrostState ? String(defrostState).toLowerCase() : "";
+    const isDefrostActive =
+      opMode === "defrost" ||
+      defrostLower === "active" ||
+      defrostLower === "aktiivinen" ||
+      defrostLower === "on" ||
+      defrostLower === "1";
+
+    const currentMode = isDefrostActive ? "defrost" : opMode || ctrlState;
     const speed =
       this._findValue(["current_speed", "actual_speed", "actual_fan_speed"]) || "--";
 
@@ -1032,25 +1205,44 @@ class ParmairMacCard extends HTMLElement {
     if (statePill) {
       const modeKey = currentMode.toLowerCase().replace(/[\s-]+/g, "_");
       const translatedMode = this._t(`mode_${modeKey}`);
-      statePill.textContent =
-        translatedMode !== `mode_${modeKey}` ? translatedMode : currentMode;
+      const label = translatedMode !== `mode_${modeKey}` ? translatedMode : currentMode;
 
-      // Dynamic styling class for automated boost / cooling modes
+      // Dynamic styling class for automated boost / cooling / winter / defrost modes
       statePill.classList.remove(
         "status-boost-humidity",
         "status-boost-co2",
         "status-summer",
-        "status-boost"
+        "status-boost",
+        "status-defrost",
+        "status-cold"
       );
-      if (modeKey === "humidity_boost") {
-        statePill.classList.add("status-boost-humidity");
-      } else if (modeKey === "co2_boost") {
-        statePill.classList.add("status-boost-co2");
-      } else if (modeKey === "summer" || modeKey === "summer_cooling") {
-        statePill.classList.add("status-summer");
-      } else if (modeKey === "boost") {
-        statePill.classList.add("status-boost");
+      if (modeKey === "defrost") {
+        statePill.textContent = `❄️ ${label}`;
+        statePill.classList.add("status-defrost");
+      } else if (modeKey === "cold_lowspeed") {
+        statePill.textContent = `❄️ ${label}`;
+        statePill.classList.add("status-cold");
+      } else {
+        statePill.textContent = label;
+        if (modeKey === "humidity_boost") {
+          statePill.classList.add("status-boost-humidity");
+        } else if (modeKey === "co2_boost") {
+          statePill.classList.add("status-boost-co2");
+        } else if (modeKey === "summer" || modeKey === "summer_cooling") {
+          statePill.classList.add("status-summer");
+        } else if (modeKey === "boost") {
+          statePill.classList.add("status-boost");
+        }
       }
+    }
+
+    const badgeDefrost = this.shadowRoot.getElementById("badge_defrost");
+    const coreDiamond = this.shadowRoot.getElementById("lto_core_diamond");
+    if (badgeDefrost) {
+      badgeDefrost.style.display = isDefrostActive ? "" : "none";
+    }
+    if (coreDiamond) {
+      coreDiamond.setAttribute("stroke", isDefrostActive ? "#f59e0b" : "#009fe3");
     }
 
     const speedBadge = this.shadowRoot.getElementById("speed");
@@ -1152,18 +1344,36 @@ class ParmairMacCard extends HTMLElement {
 
     // 6) Total Metrics (Bottom Row)
     const totalPower = this._findValue(["total_power"]);
+    const dailyEnergy = this._findValue(["daily_energy"]);
     const totalEnergy = this._findValue(["total_energy"]);
     const filterState = this._findValue(["filter_status", "filter_state"]);
 
     const elTotalPower = this.shadowRoot.getElementById("total_power");
     const elTotalEnergy = this.shadowRoot.getElementById("total_energy");
+    const elEnergyLabel = this.shadowRoot.getElementById("lbl_energy");
     const elFilterDays = this.shadowRoot.getElementById("filter_days");
     const elFilterItem = this.shadowRoot.getElementById("metric_filter");
     const elFilterIcon = this.shadowRoot.getElementById("filter_icon");
     const elResetBtn = this.shadowRoot.getElementById("btn_filter_reset");
 
-    if (elTotalPower && totalPower !== null) elTotalPower.textContent = `${totalPower} W`;
-    if (elTotalEnergy && totalEnergy !== null) elTotalEnergy.textContent = `${totalEnergy} kWh`;
+    if (elTotalPower && totalPower !== null) {
+      const pNum = parseFloat(totalPower);
+      elTotalPower.textContent = !isNaN(pNum) ? `${Math.round(pNum)} W` : `${totalPower} W`;
+    }
+    const displayEnergy = dailyEnergy !== null ? dailyEnergy : totalEnergy;
+    if (elEnergyLabel) {
+      elEnergyLabel.textContent =
+        dailyEnergy !== null ? this._t("energy_today") : this._t("energy");
+    }
+    if (elTotalEnergy && displayEnergy !== null) {
+      const eNum = parseFloat(displayEnergy);
+      if (!isNaN(eNum)) {
+        const formatted = eNum < 10 ? eNum.toFixed(2) : eNum < 100 ? eNum.toFixed(1) : String(Math.round(eNum));
+        elTotalEnergy.textContent = `${formatted} kWh`;
+      } else {
+        elTotalEnergy.textContent = `${displayEnergy} kWh`;
+      }
+    }
     if (elFilterDays && filterState !== null) {
       let displayFilter = filterState;
       const lower = String(filterState).toLowerCase();
@@ -1197,12 +1407,14 @@ class ParmairMacCard extends HTMLElement {
       elFilterDays.textContent = displayFilter;
     }
 
-    // 7) Environmental Sensors in Header Chips (Humidity & CO2)
+    // 7) Environmental & Season Chips in Header (Humidity, CO2 & Season)
     const humidity = this._findValue(["humidity", "exhaust_humidity"]);
     const co2 = this._findValue(["co2_exhaust", "co2_exhaust_air", "co2"]);
+    const season = this._findValue(["season", "summer_mode_state"]);
 
     const elHumidity = this.shadowRoot.getElementById("chip_humidity");
     const elCo2 = this.shadowRoot.getElementById("chip_co2");
+    const elSeason = this.shadowRoot.getElementById("chip_season");
 
     if (elHumidity && humidity !== null) {
       elHumidity.textContent = `💧 ${humidity} %`;
@@ -1214,6 +1426,28 @@ class ParmairMacCard extends HTMLElement {
         elCo2.style.display = "";
       } else {
         elCo2.style.display = "none";
+      }
+    }
+    if (elSeason) {
+      if (season !== null) {
+        const sLower = String(season).toLowerCase();
+        elSeason.classList.remove("chip-season-winter", "chip-season-mid", "chip-season-summer");
+        if (sLower === "winter" || sLower === "talvi" || sLower === "0") {
+          elSeason.textContent = `❄️ ${this._t("season_winter")}`;
+          elSeason.classList.add("chip-season-winter");
+        } else if (sLower === "mid_season" || sLower === "välikausi" || sLower === "1") {
+          elSeason.textContent = `🍂 ${this._t("season_mid_season")}`;
+          elSeason.classList.add("chip-season-mid");
+        } else if (sLower === "summer" || sLower === "kesä" || sLower === "2") {
+          elSeason.textContent = `☀️ ${this._t("season_summer")}`;
+          elSeason.classList.add("chip-season-summer");
+        } else {
+          elSeason.textContent = String(season);
+          elSeason.classList.add("chip-season-mid");
+        }
+        elSeason.style.display = "";
+      } else {
+        elSeason.style.display = "none";
       }
     }
   }
@@ -1285,7 +1519,7 @@ if (!window.customCards.some((c) => c.type === "parmair-mac-card")) {
 }
 
 console.info(
-  "%c PARMAIR-MAC-CARD %c v1.1.4 ",
+  "%c PARMAIR-MAC-CARD %c v1.2.0 ",
   "color: white; background: #0284c7; font-weight: 700; border-radius: 3px 0 0 3px;",
   "color: #0284c7; background: #e0f2fe; font-weight: 700; border-radius: 0 3px 3px 0;"
 );

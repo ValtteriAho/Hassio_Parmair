@@ -181,8 +181,25 @@
       "total_energy": {
         "name": "Kokonaisenergia"
       },
+      "daily_energy": {
+        "name": "Päivän energia"
+      },
       "heat_recovery_power": {
         "name": "Lämmöntalteenoton teho"
+      },
+      "power_limit": {
+        "name": "Puhaltimien tehonrajoitus"
+      },
+      "outdoor_temp_24h_avg": {
+        "name": "Ulkoilman lämpötila (24h keskiarvo)"
+      },
+      "season": {
+        "name": "Kausi",
+        "state": {
+          "winter": "Talvi",
+          "mid_season": "Välikausi",
+          "summer": "Kesä"
+        }
       },
       "operational_mode": {
         "name": "Toimintatila",
@@ -191,6 +208,8 @@
           "away": "Poissaolo",
           "home": "Koti",
           "summer": "Kesäjäähdytys",
+          "cold_lowspeed": "Talvitehonpudotus",
+          "defrost": "Sulatus",
           "boost": "Tehostus",
           "co2_boost": "CO2-tehostus",
           "humidity_boost": "Kosteustehostus",
@@ -286,6 +305,13 @@
           "auto": "Automaattinen"
         }
       },
+      "temp_control_mode": {
+        "name": "Lämpötilan säätötapa",
+        "state": {
+          "eco": "ECO",
+          "constant": "Tasalämpö"
+        }
+      },
       "hp_rad_mode": {
         "name": "Maalämpöpatterin tila",
         "state": {
@@ -316,6 +342,9 @@
       },
       "auto_cold_lowspeed": {
         "name": "Automaattinen kylmän sään nopeudenalennus"
+      },
+      "auto_summer_power": {
+        "name": "Automaattinen kesäkäytön tehonsäätö"
       }
     },
     "number": {
@@ -325,8 +354,29 @@
       "supply_temp_setpoint": {
         "name": "Tuloilman lämpötilapyyntö"
       },
+      "away_supply_temp_setpoint": {
+        "name": "Poissaolotilan tuloilman lämpötilapyyntö"
+      },
       "summer_mode_temp_limit": {
         "name": "Kesätilan lämpötilaraja"
+      },
+      "cold_lowspeed_temp_limit": {
+        "name": "Kylmän sään nopeudenalennuksen lämpötilaraja"
+      },
+      "heating_season_avg_temp": {
+        "name": "Lämmityskauden 24h keskiarvoraja"
+      },
+      "heating_season_moment_temp": {
+        "name": "Lämmityskauden ulkolämpötilaraja"
+      },
+      "summer_supply_temp_min": {
+        "name": "Kesätilan tuloilman minimilämpötila"
+      },
+      "supply_temp_max": {
+        "name": "Tuloilman maksimilämpötila"
+      },
+      "boost_outdoor_temp_limit": {
+        "name": "Tehostuksen eston ulkolämpötilaraja"
       },
       "boost_timer": {
         "name": "Tehostusajastin"

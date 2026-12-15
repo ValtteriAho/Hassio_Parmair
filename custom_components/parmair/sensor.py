@@ -44,9 +44,13 @@ from .const import (
     REG_EXHAUST_FAN_SPEED,
     REG_FRESH_AIR_TEMP,
     REG_HARDWARE_TYPE,
+    REG_OUTDOOR_TEMP_24H_AVG,
     REG_POST_HEATER_OUTPUT,
+    REG_POWER_LIMIT,
+    REG_SUMMER_MODE_STATE,
     REG_SUPPLY_AFTER_RECOVERY_TEMP,
     REG_SUPPLY_FAN_SPEED,
+    SEASON_STATE_MAP,
     SOFTWARE_VERSION_2,
     derive_operational_mode,
 )
@@ -182,6 +186,7 @@ async def async_setup_entry(
         ),
         ParmairPercentageSensor(coordinator, entry, "pre_heater_output", "Pre-heater Output"),
         ParmairPercentageSensor(coordinator, entry, "post_heater_output", "Post-heater Output"),
+        ParmairPercentageSensor(coordinator, entry, REG_POWER_LIMIT, "Fan Power Limitation"),
         # Optional sensors (will show unavailable if hardware not present)
         ParmairHumiditySensor(coordinator, entry, "humidity", "Humidity"),
         ParmairHumidity24hAvgSensor(coordinator, entry, "humidity_24h_avg", "Humidity 24h Average"),
@@ -204,7 +209,19 @@ async def async_setup_entry(
         coordinator.software_version
     ).startswith("2.")
     if is_v2:
-        entities.append(ParmairOperationalStatusSensor(coordinator, entry))
+        entities.extend(
+            [
+                ParmairOperationalStatusSensor(coordinator, entry),
+                ParmairSeasonSensor(coordinator, entry),
+                ParmairTemperatureSensor(
+                    coordinator,
+                    entry,
+                    REG_OUTDOOR_TEMP_24H_AVG,
+                    "Outdoor Temperature (24h Average)",
+                    EntityCategory.DIAGNOSTIC,
+                ),
+            ]
+        )
     else:
         # v1-only: dedicated binary state registers (HOME_STATE_FI, BOOST_STATE_FI)
         # In v2 these don't exist — USERSTATECONTROL_FO already covers all states via control_state
@@ -249,6 +266,7 @@ async def async_setup_entry(
             ParmairHeaterPowerSensor(coordinator, entry),
             ParmairTotalPowerSensor(coordinator, entry),
             ParmairTotalEnergySensor(coordinator, entry),
+            ParmairDailyEnergySensor(coordinator, entry),
             ParmairHeatRecoveryPowerSensor(coordinator, entry),
         ]
     )
@@ -719,6 +737,46 @@ class ParmairFilterChangeDateSensor(CoordinatorEntity[ParmairCoordinator], Senso
         return attrs
 
 
+class ParmairSeasonSensor(ParmairRegisterEntity, SensorEntity):
+    """Representation of SmartAir automatic season state (Winter / Mid-season / Summer).
+
+    v2.x only — reads SUMMER_MODE_I (register 1189).
+    """
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(SEASON_STATE_MAP.values())
+
+    def __init__(
+        self,
+        coordinator: ParmairCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the season sensor."""
+        super().__init__(coordinator, entry, REG_SUMMER_MODE_STATE, "Season")
+        self._attr_translation_key = "season"
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the current season string."""
+        raw_value = self.coordinator.data.get(self._data_key)
+        if raw_value is None:
+            return None
+        return SEASON_STATE_MAP.get(int(raw_value))
+
+    @property
+    def icon(self) -> str:
+        """Return season-specific icon."""
+        season = self.native_value
+        if season == "winter":
+            return "mdi:snowflake"
+        if season == "mid_season":
+            return "mdi:weather-partly-cloudy"
+        if season == "summer":
+            return "mdi:weather-sunny"
+        return "mdi:sun-snowflake-variant"
+
+
 class ParmairOperationalStatusSensor(CoordinatorEntity[ParmairCoordinator], SensorEntity):
     """Derived operational state combining control state and active automations.
 
@@ -747,6 +805,8 @@ class ParmairOperationalStatusSensor(CoordinatorEntity[ParmairCoordinator], Sens
         "away",
         "home",
         "summer",
+        "cold_lowspeed",
+        "defrost",
         "boost",
         "co2_boost",
         "humidity_boost",
@@ -792,9 +852,18 @@ class ParmairOperationalStatusSensor(CoordinatorEntity[ParmairCoordinator], Sens
         # Summer cooling state (0=Winter, 1=Mid-season, 2=Summer)
         summer_state = data.get("summer_mode_state")
         if summer_state is not None:
-            attrs["summer_mode_state"] = {0: "winter", 1: "mid_season", 2: "summer"}.get(
-                summer_state, summer_state
-            )
+            attrs["summer_mode_state"] = SEASON_STATE_MAP.get(int(summer_state), summer_state)
+
+        # Defrost & winter cold lowspeed details
+        defrost = data.get("defrost_state")
+        if defrost is not None:
+            attrs["defrost_active"] = bool(defrost)
+        cold_limit = data.get("cold_lowspeed_temp_limit")
+        if cold_limit is not None:
+            attrs["cold_lowspeed_temp_limit_c"] = cold_limit
+        outdoor_avg = data.get("outdoor_temp_24h_avg")
+        if outdoor_avg is not None:
+            attrs["outdoor_temp_24h_avg_c"] = outdoor_avg
 
         # CO2 readings and thresholds
         co2 = data.get("co2_exhaust")
@@ -818,6 +887,50 @@ class ParmairOperationalStatusSensor(CoordinatorEntity[ParmairCoordinator], Sens
         return attrs
 
 
+def _get_model_specs(coordinator: ParmairCoordinator, entry: ConfigEntry):
+    """Retrieve model power specs, considering options overrides if configured."""
+    hw_type = coordinator.data.get(REG_HARDWARE_TYPE)
+    specs = (
+        PARMAIR_MODEL_SPECS.get(int(hw_type), DEFAULT_MODEL_SPECS)
+        if hw_type is not None
+        else DEFAULT_MODEL_SPECS
+    )
+
+    options = entry.options or {}
+    custom_heater = options.get(CONF_CUSTOM_HEATER_RATING)
+    custom_fan = options.get(CONF_CUSTOM_FAN_RATING)
+
+    fan_rating = float(custom_fan) if custom_fan is not None else specs.fan_power_max_w
+    heater_rating = float(custom_heater) if custom_heater is not None else specs.heater_power_max_w
+
+    return specs, fan_rating, heater_rating
+
+
+def _calculate_total_power_w(coordinator: ParmairCoordinator, entry: ConfigEntry) -> float:
+    """Estimate total electrical power (fans + electric post-heater + 5 W standby)."""
+    total = 5.0
+    supply_speed = coordinator.data.get(REG_SUPPLY_FAN_SPEED)
+    exhaust_speed = coordinator.data.get(REG_EXHAUST_FAN_SPEED)
+    specs, fan_rating, heater_rating = _get_model_specs(coordinator, entry)
+
+    fan_power = 0.0
+    if supply_speed is not None and supply_speed > 0:
+        fan_power += fan_rating * ((supply_speed / 100.0) ** FAN_POWER_AFFINITY_EXPONENT)
+    if exhaust_speed is not None and exhaust_speed > 0:
+        fan_power += fan_rating * ((exhaust_speed / 100.0) ** FAN_POWER_AFFINITY_EXPONENT)
+    if specs.fan_count == 4:
+        fan_power *= 2.0
+
+    total += fan_power
+
+    if coordinator.is_electric_heater:
+        heater_output = coordinator.data.get(REG_POST_HEATER_OUTPUT)
+        if heater_output is not None and heater_output > 0:
+            total += heater_rating * (heater_output / 100.0)
+
+    return total
+
+
 class _ParmairPowerSensorBase(CoordinatorEntity[ParmairCoordinator], SensorEntity):
     """Base class for power sensors calculating model-based consumption."""
 
@@ -833,23 +946,7 @@ class _ParmairPowerSensorBase(CoordinatorEntity[ParmairCoordinator], SensorEntit
 
     def _get_model_specs(self):
         """Retrieve model power specs, considering options overrides if configured."""
-        hw_type = self.coordinator.data.get(REG_HARDWARE_TYPE)
-        specs = (
-            PARMAIR_MODEL_SPECS.get(int(hw_type), DEFAULT_MODEL_SPECS)
-            if hw_type is not None
-            else DEFAULT_MODEL_SPECS
-        )
-
-        options = self._entry.options or {}
-        custom_heater = options.get(CONF_CUSTOM_HEATER_RATING)
-        custom_fan = options.get(CONF_CUSTOM_FAN_RATING)
-
-        fan_rating = float(custom_fan) if custom_fan is not None else specs.fan_power_max_w
-        heater_rating = (
-            float(custom_heater) if custom_heater is not None else specs.heater_power_max_w
-        )
-
-        return specs, fan_rating, heater_rating
+        return _get_model_specs(self.coordinator, self._entry)
 
 
 class ParmairFanPowerSensor(_ParmairPowerSensorBase):
@@ -921,31 +1018,7 @@ class ParmairTotalPowerSensor(_ParmairPowerSensorBase):
     @property
     def native_value(self) -> float | None:
         """Sum of fans, electric heater, and standby electronics."""
-        # Standby electronics / control panel baseline: ~5 W
-        total = 5.0
-
-        # Fan power
-        supply_speed = self.coordinator.data.get(REG_SUPPLY_FAN_SPEED)
-        exhaust_speed = self.coordinator.data.get(REG_EXHAUST_FAN_SPEED)
-        specs, fan_rating, heater_rating = self._get_model_specs()
-
-        fan_power = 0.0
-        if supply_speed is not None and supply_speed > 0:
-            fan_power += fan_rating * ((supply_speed / 100.0) ** FAN_POWER_AFFINITY_EXPONENT)
-        if exhaust_speed is not None and exhaust_speed > 0:
-            fan_power += fan_rating * ((exhaust_speed / 100.0) ** FAN_POWER_AFFINITY_EXPONENT)
-        if specs.fan_count == 4:
-            fan_power *= 2.0
-
-        total += fan_power
-
-        # Electric heater power (if applicable)
-        if self.coordinator.is_electric_heater:
-            heater_output = self.coordinator.data.get(REG_POST_HEATER_OUTPUT)
-            if heater_output is not None and heater_output > 0:
-                total += heater_rating * (heater_output / 100.0)
-
-        return round(total, 1)
+        return round(_calculate_total_power_w(self.coordinator, self._entry), 1)
 
 
 class ParmairHeatRecoveryPowerSensor(_ParmairPowerSensorBase):
@@ -1021,41 +1094,9 @@ class ParmairTotalEnergySensor(CoordinatorEntity[ParmairCoordinator], RestoreEnt
     def _handle_coordinator_update(self) -> None:
         """Calculate and accumulate energy on each coordinator polling cycle."""
         now = dt_util.utcnow().timestamp()
+        power = _calculate_total_power_w(self.coordinator, self._entry)
 
-        # Calculate current total power
-        specs_hw = self.coordinator.data.get(REG_HARDWARE_TYPE)
-        specs = (
-            PARMAIR_MODEL_SPECS.get(int(specs_hw), DEFAULT_MODEL_SPECS)
-            if specs_hw is not None
-            else DEFAULT_MODEL_SPECS
-        )
-
-        options = self._entry.options or {}
-        custom_heater = options.get(CONF_CUSTOM_HEATER_RATING)
-        custom_fan = options.get(CONF_CUSTOM_FAN_RATING)
-
-        fan_rating = float(custom_fan) if custom_fan is not None else specs.fan_power_max_w
-        heater_rating = (
-            float(custom_heater) if custom_heater is not None else specs.heater_power_max_w
-        )
-
-        supply_speed = self.coordinator.data.get(REG_SUPPLY_FAN_SPEED)
-        exhaust_speed = self.coordinator.data.get(REG_EXHAUST_FAN_SPEED)
-
-        power = 5.0  # Standby electronics
-        if supply_speed is not None and supply_speed > 0:
-            power += fan_rating * ((supply_speed / 100.0) ** FAN_POWER_AFFINITY_EXPONENT)
-        if exhaust_speed is not None and exhaust_speed > 0:
-            power += fan_rating * ((exhaust_speed / 100.0) ** FAN_POWER_AFFINITY_EXPONENT)
-        if specs.fan_count == 4:
-            power *= 2.0
-
-        if self.coordinator.is_electric_heater:
-            heater_output = self.coordinator.data.get(REG_POST_HEATER_OUTPUT)
-            if heater_output is not None and heater_output > 0:
-                power += heater_rating * (heater_output / 100.0)
-
-        # Trapezoidal or left-Riemann integration: E (kWh) += P (W) * dt (s) / (3600 * 1000)
+        # Left-Riemann integration: E (kWh) += P (W) * dt (s) / (3600 * 1000)
         if self._last_update_time is not None:
             time_delta = now - self._last_update_time
             # Discard unreasonable gaps (e.g., system was offline for days or clock jumped)
@@ -1064,4 +1105,87 @@ class ParmairTotalEnergySensor(CoordinatorEntity[ParmairCoordinator], RestoreEnt
                 self._state += energy_kwh
 
         self._last_update_time = now
+        super()._handle_coordinator_update()
+
+
+class ParmairDailyEnergySensor(CoordinatorEntity[ParmairCoordinator], RestoreEntity, SensorEntity):
+    """Accumulates daily energy consumption in kWh, resetting at local midnight."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+
+    def __init__(self, coordinator: ParmairCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._entry = entry
+        self._attr_translation_key = "daily_energy"
+        self._attr_unique_id = f"{entry.entry_id}_daily_energy"
+        self._attr_device_info = coordinator.device_info
+        self._state: float = 0.0
+        self._current_date: str = dt_util.now().date().isoformat()
+        self._yesterday_kwh: float | None = None
+        self._last_update_time: float | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore today's accumulated energy if restart happened on the same local date."""
+        await super().async_added_to_hass()
+        today_str = dt_util.now().date().isoformat()
+        yesterday_str = (
+            dt_util.now().date().fromordinal(dt_util.now().date().toordinal() - 1).isoformat()
+        )
+        self._current_date = today_str
+
+        last_state = await self.async_get_last_state()
+        if last_state and last_state.state not in (None, "unknown", "unavailable"):
+            saved_date = last_state.attributes.get("date")
+            try:
+                saved_val = float(last_state.state)
+            except (ValueError, TypeError):
+                saved_val = 0.0
+
+            if saved_date == today_str:
+                self._state = saved_val
+                yday = last_state.attributes.get("yesterday_kwh")
+                if yday is not None:
+                    try:
+                        self._yesterday_kwh = float(yday)
+                    except (ValueError, TypeError):
+                        self._yesterday_kwh = None
+            else:
+                self._state = 0.0
+                if saved_date == yesterday_str:
+                    self._yesterday_kwh = round(saved_val, 3)
+
+    @property
+    def native_value(self) -> float:
+        """Return today's cumulative energy in kWh."""
+        return round(self._state, 3)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose current tracking date and yesterday's total."""
+        attrs: dict[str, Any] = {"date": self._current_date}
+        if self._yesterday_kwh is not None:
+            attrs["yesterday_kwh"] = self._yesterday_kwh
+        return attrs
+
+    def _handle_coordinator_update(self) -> None:
+        """Reset at local midnight and accumulate energy on each polling cycle."""
+        now_utc = dt_util.utcnow().timestamp()
+        today_str = dt_util.now().date().isoformat()
+
+        if today_str != self._current_date:
+            self._yesterday_kwh = round(self._state, 3)
+            self._state = 0.0
+            self._current_date = today_str
+
+        power = _calculate_total_power_w(self.coordinator, self._entry)
+
+        if self._last_update_time is not None:
+            time_delta = now_utc - self._last_update_time
+            if 0 < time_delta < 3600:
+                self._state += (power * time_delta) / 3600000.0
+
+        self._last_update_time = now_utc
         super()._handle_coordinator_update()

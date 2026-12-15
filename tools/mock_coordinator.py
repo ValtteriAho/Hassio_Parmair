@@ -47,7 +47,9 @@ HEATER_TYPE_ELECTRIC_V1 = _const.HEATER_TYPE_ELECTRIC_V1
 HEATER_TYPE_ELECTRIC_V2 = _const.HEATER_TYPE_ELECTRIC_V2
 HEATER_TYPE_UNKNOWN = _const.HEATER_TYPE_UNKNOWN
 REG_HEATER_TYPE = _const.REG_HEATER_TYPE
+SEASON_STATE_MAP = _const.SEASON_STATE_MAP
 derive_operational_mode = _const.derive_operational_mode
+scale_to_raw = _const.scale_to_raw
 
 
 @dataclass

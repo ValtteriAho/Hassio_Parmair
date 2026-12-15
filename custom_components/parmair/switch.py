@@ -18,6 +18,7 @@ from .const import (
     REG_AUTO_CO2_HOME_AWAY,
     REG_AUTO_COLD_LOWSPEED,
     REG_AUTO_HUMIDITY_BOOST,
+    REG_AUTO_SUMMER_POWER,
     REG_HEATER_ENABLE,
     REG_SUMMER_MODE,
     REG_SUMMER_MODE_TEMP_LIMIT,
@@ -109,6 +110,14 @@ async def async_setup_entry(
                     "Auto Cold Speed Reduction",
                     "mdi:snowflake",
                     "Automatically reduces fan speed in very cold outdoor conditions",
+                ),
+                ParmairSwitch(
+                    coordinator,
+                    entry,
+                    REG_AUTO_SUMMER_POWER,
+                    "Auto Summer Power Control",
+                    "mdi:weather-sunny-auto",
+                    "Automatically adjusts fan speed during summer cooling",
                 ),
             ]
         )

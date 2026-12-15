@@ -170,7 +170,10 @@ REG_AUTO_CO2_BOOST = "auto_co2_boost"  # v2.xx only
 REG_AUTO_CO2_HOME_AWAY = "auto_co2_home_away"  # v2.xx only
 REG_AUTO_COLD_LOWSPEED = "auto_cold_lowspeed"  # v2.xx only
 REG_AUTO_HUMIDITY_BOOST = "auto_humidity_boost"  # v2.xx only
+REG_AUTO_SUMMER_POWER = "auto_summer_power"  # v2.xx only
 REG_AWAY_SPEED = "away_speed"
+REG_AWAY_SUPPLY_TEMP_SETPOINT = "away_supply_temp_setpoint"  # v2.xx only
+REG_BOOST_OUTDOOR_TEMP_LIMIT = "boost_outdoor_temp_limit"  # v2.xx only
 REG_BOOST_SETTING = "boost_setting"
 REG_BOOST_STATE = "boost_state"
 REG_BOOST_TIMER = "boost_timer"
@@ -178,6 +181,7 @@ REG_BOOST_TIME_SETTING = "boost_time_setting"
 REG_CO2_BOOST_THRESHOLD = "co2_boost_threshold"  # v2.xx only
 REG_CO2_EXHAUST = "co2_exhaust"  # MAC 2 only (v2.xx) - combination sensor in exhaust duct
 REG_CO2_HOME_THRESHOLD = "co2_home_threshold"  # v2.xx only
+REG_COLD_LOWSPEED_TEMP_LIMIT = "cold_lowspeed_temp_limit"  # v2.xx only
 REG_CONTROL_STATE = "control_state"
 REG_DEFROST_STATE = "defrost_state"
 REG_EXHAUST_FAN_SPEED = "exhaust_fan_speed"
@@ -197,6 +201,8 @@ REG_HARDWARE_TYPE = "hardware_type"
 REG_HEAT_RECOVERY_EFFICIENCY = "heat_recovery_efficiency"
 REG_HEATER_ENABLE = "heater_enable"
 REG_HEATER_TYPE = "heater_type"
+REG_HEATING_SEASON_AVG_TEMP = "heating_season_avg_temp"  # v2.xx only
+REG_HEATING_SEASON_MOMENT_TEMP = "heating_season_moment_temp"  # v2.xx only
 REG_HOME_SPEED = "home_speed"
 REG_HOME_STATE = "home_state"
 REG_HP_RAD_ENABLE = "hp_rad_enable"  # v2.xx only — HEATPUMP_RADIATOR_ENABLE (0/1)
@@ -207,11 +213,13 @@ REG_HP_RAD_WINTER_LIMIT = "hp_rad_winter_limit"  # v2.xx only — HP_RAD_WINTER 
 REG_HUMIDITY = "humidity"
 REG_HUMIDITY_24H_AVG = "humidity_24h_avg"
 REG_LTO_HEAT_RECOVERY_CONTROL = "lto_heat_recovery_control"
+REG_OUTDOOR_TEMP_24H_AVG = "outdoor_temp_24h_avg"  # v2.xx only
 REG_OVERPRESSURE_STATE = "overpressure_state"
 REG_OVERPRESSURE_TIMER = "overpressure_timer"
 REG_OVERPRESSURE_TIME_SETTING = "overpressure_time_setting"
 REG_POST_HEATER_OUTPUT = "post_heater_output"
 REG_POWER = "power"
+REG_POWER_LIMIT = "power_limit"
 REG_PRE_HEATER_OUTPUT = "pre_heater_output"
 REG_SPEED_CONTROL = "speed_control"
 REG_SUM_ALARM = "sum_alarm"
@@ -220,11 +228,14 @@ REG_SUMMER_MODE_STATE = (
     "summer_mode_state"  # v2.xx only — SUMMER_MODE_I (0=Winter, 1=Mid, 2=Summer)
 )
 REG_SUMMER_MODE_TEMP_LIMIT = "summer_mode_temp_limit"
+REG_SUMMER_SUPPLY_TEMP_MIN = "summer_supply_temp_min"  # v2.xx only
 REG_SUPPLY_AFTER_RECOVERY_TEMP = "supply_after_recovery_temp"
 REG_SUPPLY_FAN_SPEED = "supply_fan_speed"
 REG_SUPPLY_TEMP = "supply_temp"
+REG_SUPPLY_TEMP_MAX = "supply_temp_max"  # v2.xx only
 REG_SUPPLY_TEMP_SETPOINT = "supply_temp_setpoint"
 REG_SOFTWARE_VERSION = "software_version"
+REG_TEMP_CONTROL_MODE = "temp_control_mode"  # v2.xx only
 REG_TIME_PROGRAM_ENABLE = "time_program_enable"
 REG_WASTE_TEMP = "waste_temp"
 
@@ -339,6 +350,7 @@ def _build_registers_v1() -> dict[str, RegisterDefinition]:
         REG_FILTER_NEXT_YEAR: RegisterDefinition(
             REG_FILTER_NEXT_YEAR, 1091, "FILTERNEXT_YEAR", writable=True
         ),
+        REG_POWER_LIMIT: RegisterDefinition(REG_POWER_LIMIT, 1191, "PWR_LIMIT_FY", scale=0.1),
     }
 
 
@@ -381,6 +393,12 @@ def _build_registers_v2() -> dict[str, RegisterDefinition]:
         REG_SUPPLY_TEMP_SETPOINT: RegisterDefinition(
             REG_SUPPLY_TEMP_SETPOINT, 1061, "TE10_MIN_HOME_S", scale=0.1, writable=True
         ),
+        REG_TEMP_CONTROL_MODE: RegisterDefinition(
+            REG_TEMP_CONTROL_MODE, 1062, "TE10_CONTROL_MODE_S", writable=True
+        ),
+        REG_AWAY_SUPPLY_TEMP_SETPOINT: RegisterDefinition(
+            REG_AWAY_SUPPLY_TEMP_SETPOINT, 1064, "TE10_MIN_AWAY_S", scale=0.1, writable=True
+        ),
         # Speed presets
         REG_HOME_SPEED: RegisterDefinition(REG_HOME_SPEED, 1060, "HOME_SPEED_S", writable=True),
         REG_AWAY_SPEED: RegisterDefinition(REG_AWAY_SPEED, 1063, "AWAY_SPEED_S", writable=True),
@@ -416,6 +434,9 @@ def _build_registers_v2() -> dict[str, RegisterDefinition]:
         REG_SUMMER_MODE: RegisterDefinition(
             REG_SUMMER_MODE, 1071, "AUTO_SUMMER_COOL_S", writable=True
         ),
+        REG_AUTO_SUMMER_POWER: RegisterDefinition(
+            REG_AUTO_SUMMER_POWER, 1072, "AUTO_SUMMER_POWER_S", writable=True
+        ),
         REG_TIME_PROGRAM_ENABLE: RegisterDefinition(
             REG_TIME_PROGRAM_ENABLE, 1070, "TP_ENABLE_S", writable=True
         ),
@@ -445,6 +466,9 @@ def _build_registers_v2() -> dict[str, RegisterDefinition]:
         ),
         REG_AUTO_COLD_LOWSPEED: RegisterDefinition(
             REG_AUTO_COLD_LOWSPEED, 1075, "AUTO_COLD_LOWSPEED_S", writable=True
+        ),
+        REG_COLD_LOWSPEED_TEMP_LIMIT: RegisterDefinition(
+            REG_COLD_LOWSPEED_TEMP_LIMIT, 1076, "COLD_LOWSPEED_S", scale=0.1, writable=True
         ),
         # v2.xx CO2 threshold setpoints
         REG_CO2_HOME_THRESHOLD: RegisterDefinition(
@@ -478,6 +502,22 @@ def _build_registers_v2() -> dict[str, RegisterDefinition]:
         REG_SUMMER_MODE_TEMP_LIMIT: RegisterDefinition(
             REG_SUMMER_MODE_TEMP_LIMIT, 1073, "TE30_S", scale=0.1, writable=True
         ),
+        # Seasonal and temperature limits (v2.xx)
+        REG_HEATING_SEASON_AVG_TEMP: RegisterDefinition(
+            REG_HEATING_SEASON_AVG_TEMP, 1094, "HEATING_SEASON_AVERAGE", scale=0.1, writable=True
+        ),
+        REG_HEATING_SEASON_MOMENT_TEMP: RegisterDefinition(
+            REG_HEATING_SEASON_MOMENT_TEMP, 1095, "HEATING_SEASON_MOMENT", scale=0.1, writable=True
+        ),
+        REG_SUMMER_SUPPLY_TEMP_MIN: RegisterDefinition(
+            REG_SUMMER_SUPPLY_TEMP_MIN, 1096, "TE10_MIN_SUMMER_S", scale=0.1, writable=True
+        ),
+        REG_SUPPLY_TEMP_MAX: RegisterDefinition(
+            REG_SUPPLY_TEMP_MAX, 1097, "TE10_MAX_S", scale=0.1, writable=True
+        ),
+        REG_BOOST_OUTDOOR_TEMP_LIMIT: RegisterDefinition(
+            REG_BOOST_OUTDOOR_TEMP_LIMIT, 1098, "BST_TE01_LIMIT", scale=0.1, writable=True
+        ),
         # Additional number registers
         REG_FILTER_INTERVAL: RegisterDefinition(
             REG_FILTER_INTERVAL, 1090, "FILTER_INTERVAL_S", writable=True
@@ -492,6 +532,10 @@ def _build_registers_v2() -> dict[str, RegisterDefinition]:
         REG_PRE_HEATER_OUTPUT: RegisterDefinition(REG_PRE_HEATER_OUTPUT, 1048, "EC05_Y", scale=0.1),
         REG_POST_HEATER_OUTPUT: RegisterDefinition(
             REG_POST_HEATER_OUTPUT, 1044, "TV45_Y", scale=0.1
+        ),
+        REG_POWER_LIMIT: RegisterDefinition(REG_POWER_LIMIT, 1199, "PWR_LIMIT_FY", scale=0.1),
+        REG_OUTDOOR_TEMP_24H_AVG: RegisterDefinition(
+            REG_OUTDOOR_TEMP_24H_AVG, 1213, "TE01_AVG_FM", scale=0.1
         ),
         REG_FILTER_STATE: RegisterDefinition(REG_FILTER_STATE, 1184, "FILTER_STATE_FI"),
         REG_FILTER_DAY: RegisterDefinition(REG_FILTER_DAY, 1193, "FILTER_DAY", writable=True),
@@ -585,14 +629,25 @@ POLLING_REGISTER_KEYS = (
     REG_SUMMER_MODE_TEMP_LIMIT,
     REG_BOOST_SETTING,
     REG_FILTER_INTERVAL,
+    REG_POWER_LIMIT,
     # v2.xx only - skipped by v1 coordinator via "if key in self._registers"
+    REG_TEMP_CONTROL_MODE,
+    REG_AWAY_SUPPLY_TEMP_SETPOINT,
+    REG_AUTO_SUMMER_POWER,
     REG_AUTO_CO2_BOOST,
     REG_AUTO_HUMIDITY_BOOST,
     REG_AUTO_CO2_HOME_AWAY,
     REG_AUTO_COLD_LOWSPEED,
+    REG_COLD_LOWSPEED_TEMP_LIMIT,
     REG_CO2_HOME_THRESHOLD,
     REG_CO2_BOOST_THRESHOLD,
     REG_SUMMER_MODE_STATE,
+    REG_HEATING_SEASON_AVG_TEMP,
+    REG_HEATING_SEASON_MOMENT_TEMP,
+    REG_SUMMER_SUPPLY_TEMP_MIN,
+    REG_SUPPLY_TEMP_MAX,
+    REG_BOOST_OUTDOOR_TEMP_LIMIT,
+    REG_OUTDOOR_TEMP_24H_AVG,
     REG_HP_RAD_OUTPUT,
     REG_HP_RAD_MODE,
     REG_HP_RAD_WINTER_LIMIT,
@@ -685,6 +740,25 @@ FILTER_STATE_MAP_V2: dict[int, str] = {
     2: "Replace Reminder",
 }
 
+# V2.x SUMMER_MODE_I: 0=Winter, 1=Mid-season, 2=Summer
+SEASON_STATE_MAP: dict[int, str] = {
+    0: "winter",
+    1: "mid_season",
+    2: "summer",
+}
+
+
+def scale_to_raw(value: float | int, scale: float = 1.0) -> int:
+    """Convert engineering units to unsigned 16-bit Modbus raw register value.
+
+    Negative values are encoded as 16-bit two's complement (0..65535) so
+    pymodbus write_register succeeds for negative temperatures such as -5.0 °C.
+    """
+    raw = int(value) if scale == 1 else int(round(float(value) / scale))
+    if raw < 0:
+        raw &= 0xFFFF
+    return raw
+
 
 def derive_operational_mode(data: dict[str, Any] | None) -> str | None:
     """Derive the effective operational mode from register data.
@@ -716,6 +790,9 @@ def derive_operational_mode(data: dict[str, Any] | None) -> str | None:
 
     if control_state == 0:
         return "off"
+
+    if data.get("defrost_state") == 1:
+        return "defrost"
 
     if control_state == 3:  # Boost
         co2 = data.get("co2_exhaust")
@@ -779,6 +856,17 @@ def derive_operational_mode(data: dict[str, Any] | None) -> str | None:
         boost_timer = data.get("boost_timer")
         if boost_timer is not None and boost_timer > 0:
             return "boost"
+
+        cold_limit = data.get("cold_lowspeed_temp_limit")
+        fresh_temp = data.get("fresh_air_temp")
+        if (
+            data.get("auto_cold_lowspeed") == 1
+            and fresh_temp is not None
+            and cold_limit is not None
+            and fresh_temp <= cold_limit
+            and (actual_speed is None or home_speed is None or actual_speed < home_speed)
+        ):
+            return "cold_lowspeed"
 
         summer_mode = data.get("summer_mode", 0)
         if summer_mode != 0:
